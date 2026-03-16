@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chemistry Helper - 化学助手</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f0f4f8;
+    color: #1a202c;
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, #2b6cb0, #4c51bf);
+    color: white;
+    padding: 16px 24px;
+    text-align: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  }
+  header h1 { font-size: 24px; font-weight: 700; }
+  header p { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    padding: 12px 24px 0;
+    background: #e2e8f0;
+  }
+  .tab-btn {
+    padding: 10px 28px;
+    border: none;
+    background: #cbd5e0;
+    color: #4a5568;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    background: #f0f4f8;
+    color: #2b6cb0;
+    box-shadow: 0 -2px 6px rgba(0,0,0,0.08);
+  }
+  .tab-btn:hover:not(.active) { background: #e2e8f0; }
+  .tab-content { display: none; padding: 20px; }
+  .tab-content.active { display: block; }
+
+  /* Periodic Table Grid */
+  .pt-container {
+    overflow-x: auto;
+    overflow-y: visible;
+    padding-top: 34px;
+    padding-bottom: 20px;
+    min-width: 1280px;
+    margin: 0 auto;
+  }
+  .pt-grid {
+    display: grid;
+    grid-template-columns: 32px repeat(18, minmax(68px, 1fr));
+    column-gap: 2px;
+    row-gap: 0px;
+    margin: 0;
+    padding: 0;
+  }
+  .pt-cell {
+    background: white;
+    border: 2px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 3px 2px 2px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    min-height: 74px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    margin-top: 2px;
+  }
+  .pt-cell:hover {
+    transform: scale(1.15);
+    z-index: 10;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    border-color: #2b6cb0;
+  }
+  .pt-cell .atomic-num { font-size: 9px; color: #718096; position: absolute; top: 2px; left: 4px; }
+  .pt-cell .symbol { font-size: 17px; font-weight: 700; line-height: 1.15; }
+  .pt-cell .atomic-mass { font-size: 7.5px; color: #a0aec0; line-height: 1; }
+  .pt-cell .en-name { font-size: 10px; font-weight: 600; color: #4a5568; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap; }
+  .pt-cell .cn-name { font-size: 10px; color: #2d3748; font-weight: 600; line-height: 1.15; }
+  .name-hidden { display: none !important; }
+
+  /* PT Filter Row */
+  .pt-filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 6px 0 2px;
+  }
+  .pt-filter-row .bar-hint,
+  .ion-filter-bar .bar-hint {
+    font-size: 11px;
+    color: #718096;
+    white-space: nowrap;
+  }
+
+  /* Filter Cell */
+  .filter-cell {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border: 2px solid #bee3f8;
+    border-radius: 6px;
+    padding: 4px 10px 3px;
+    text-align: center;
+    position: relative;
+    min-height: 68px;
+    min-width: 72px;
+    user-select: none;
+  }
+  .filter-cell .f-num { font-size: 9px; color: #718096; position: absolute; top: 2px; left: 5px; }
+  .filter-cell .f-sym { font-size: 17px; font-weight: 700; line-height: 1.15; color: #1a202c; }
+  .filter-cell .f-item {
+    cursor: pointer;
+    transition: color 0.2s, opacity 0.2s;
+    padding: 1px 4px;
+    border-radius: 3px;
+    line-height: 1.2;
+  }
+  .filter-cell .f-item:hover { background: #edf2f7; }
+  .filter-cell .f-item.off { color: #cbd5e0; text-decoration: line-through; }
+  .filter-cell .f-mass { font-size: 8px; color: #a0aec0; }
+  .filter-cell .f-mass.off { color: #e2e8f0; }
+  .filter-cell .f-cn { font-size: 11px; color: #2d3748; font-weight: 600; }
+  .filter-cell .f-cn.off { color: #cbd5e0; font-weight: 400; }
+  .filter-cell .f-en { font-size: 9px; color: #4a5568; font-weight: 600; }
+  .filter-cell .f-en.off { color: #cbd5e0; font-weight: 400; }
+
+  /* Group & Period headers */
+  .group-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    font-weight: 700;
+    color: #4a5568;
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+  }
+  .group-header.floating {
+    align-self: start;
+    justify-self: center;
+    transform: translateY(calc(-100% - 8px));
+    z-index: 2;
+    pointer-events: none;
+  }
+  .group-header .group-num { font-size: 15px; display: block; line-height: 1.2; }
+  .group-header .group-roman { font-size: 10px; color: #718096; display: block; margin-top: 1px; line-height: 1.2; }
+  .period-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: #4a5568;
+    min-height: 74px;
+    margin-top: 2px;
+  }
+
+  /* Element category colors */
+  .cat-alkali { background: #fff5f5; border-color: #feb2b2; }
+  .cat-alkaline { background: #fffaf0; border-color: #fbd38d; }
+  .cat-transition { background: #fffff0; border-color: #fefcbf; }
+  .cat-post-transition { background: #f0fff4; border-color: #c6f6d5; }
+  .cat-metalloid { background: #e6fffa; border-color: #b2f5ea; }
+  .cat-nonmetal { background: #ebf8ff; border-color: #bee3f8; }
+  .cat-halogen { background: #faf5ff; border-color: #d6bcfa; }
+  .cat-noble { background: #fff5f7; border-color: #fed7e2; }
+  .cat-lanthanide { background: #f5f0ff; border-color: #c4b5fd; }
+  .cat-actinide { background: #fdf2f8; border-color: #f9a8d4; }
+
+  .pt-separator {
+    grid-column: 1 / -1;
+    height: 12px;
+  }
+  .pt-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #718096;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 74px;
+    margin-top: 2px;
+  }
+  .series-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 74px;
+    border-radius: 6px;
+    text-align: center;
+    line-height: 1.2;
+    padding: 4px;
+    margin-top: 2px;
+  }
+  .series-label.lantha { background: #7c3aed; }
+  .series-label.actin { background: #db2777; }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    justify-content: center;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: #4a5568;
+  }
+  .legend-color {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid #ccc;
+  }
+
+  /* Polyatomic Ions Table */
+  .ions-container {
+    overflow-x: auto;
+    padding-bottom: 20px;
+  }
+  .ions-table {
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .ions-table th {
+    background: #2b6cb0;
+    color: white;
+    padding: 8px 10px;
+    font-weight: 700;
+    font-size: 13px;
+    text-align: center;
+    border: 1px solid #2b6cb0;
+    white-space: nowrap;
+  }
+  .ions-table caption {
+    font-size: 18px;
+    font-weight: 700;
+    color: #2b6cb0;
+    padding: 8px 0;
+    caption-side: top;
+    text-align: center;
+  }
+  .ions-table td {
+    padding: 5px 8px;
+    border: 1px solid #e2e8f0;
+    vertical-align: middle;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .ions-table tr:hover td { background: #ebf8ff; }
+  .ions-table td.ion-en-cell {
+    font-size: 12px;
+    font-weight: 600;
+    color: #2d3748;
+    min-width: 90px;
+    white-space: nowrap;
+  }
+  .ions-table td.ion-cn-cell {
+    font-size: 12px;
+    color: #2b6cb0;
+    min-width: 60px;
+    white-space: nowrap;
+  }
+  .ions-table td.ion-formula-cell {
+    font-size: 14px;
+    font-weight: 600;
+    color: #4a5568;
+    text-align: left;
+    min-width: 80px;
+  }
+  .ions-table td.ion-mass-cell {
+    font-size: 11px;
+    color: #718096;
+    text-align: center;
+    white-space: nowrap;
+    min-width: 50px;
+  }
+  .ions-table .col-divider {
+    border-left: 3px solid #2b6cb0;
+  }
+  .ions-table td.group-sep, .ions-table th.group-sep {
+    width: 4px;
+    min-width: 4px;
+    max-width: 4px;
+    padding: 0;
+    background: #2b6cb0;
+    border: none;
+    cursor: default;
+  }
+  .ions-table tr:hover td.group-sep { background: #2b6cb0; }
+  /* Ion filter sample row */
+  .ion-filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .ion-filter-bar .bar-hint {
+    font-size: 11px;
+    color: #718096;
+    white-space: nowrap;
+  }
+  .ion-filter-sample {
+    display: inline-flex;
+    align-items: stretch;
+    background: white;
+    border: 2px solid #bee3f8;
+    border-radius: 8px;
+    overflow: visible;
+    user-select: none;
+    position: relative;
+  }
+  .ion-filter-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    position: relative;
+    cursor: grab;
+    transition: background 0.15s;
+    background: white;
+    min-width: 55px;
+  }
+  .ion-filter-col:first-child { border-radius: 6px 0 0 6px; }
+  .ion-filter-col:last-child { border-radius: 0 6px 6px 0; }
+  .ion-filter-col:active { cursor: grabbing; }
+  .ion-filter-col + .ion-filter-col { border-left: 1px solid #e2e8f0; }
+  .ion-filter-col.dragging { opacity: 0.35; }
+  .ion-filter-col.drag-over-left { box-shadow: inset 3px 0 0 #4c51bf; }
+  .ion-filter-col.drag-over-right { box-shadow: inset -3px 0 0 #4c51bf; }
+  .ion-filter-col .col-header {
+    font-size: 9px;
+    font-weight: 700;
+    color: #718096;
+    padding: 3px 8px 2px;
+    background: #f7fafc;
+    width: 100%;
+    text-align: center;
+    border-bottom: 1px solid #e2e8f0;
+    cursor: grab;
+  }
+  .ion-filter-col .col-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: #2d3748;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: color 0.2s;
+    white-space: nowrap;
+  }
+  .ion-filter-col .col-value:hover { background: #edf2f7; border-radius: 0 0 4px 4px; }
+  .ion-filter-col.off .col-header { color: #cbd5e0; }
+  .ion-filter-col.off .col-value { color: #cbd5e0; text-decoration: line-through; }
+
+  /* Detail Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 400px;
+    width: 90%;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    position: relative;
+    animation: modalIn 0.2s ease-out;
+  }
+  @keyframes modalIn {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-close {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: #a0aec0;
+    line-height: 1;
+  }
+  .modal-close:hover { color: #e53e3e; }
+  .modal .m-symbol { font-size: 48px; font-weight: 800; color: #2b6cb0; }
+  .modal .m-num { font-size: 14px; color: #a0aec0; margin-bottom: 8px; }
+  .modal .m-mass { font-size: 13px; color: #718096; }
+  .modal .m-en { font-size: 22px; font-weight: 600; color: #2d3748; }
+  .modal .m-ipa { font-size: 14px; color: #718096; font-style: italic; margin: 4px 0; }
+  .modal .m-cn { font-size: 24px; color: #e53e3e; font-weight: 700; margin: 8px 0; }
+  .modal .m-pinyin { font-size: 13px; color: #a0aec0; }
+  .modal .m-formula { font-size: 14px; color: #718096; margin-top: 4px; }
+  .speak-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 4px;
+    padding: 8px 20px;
+    border: none;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .speak-en { background: #ebf8ff; color: #2b6cb0; }
+  .speak-en:hover { background: #bee3f8; }
+  .speak-cn { background: #fff5f5; color: #e53e3e; }
+  .speak-cn:hover { background: #fed7d7; }
+  .speak-btn:active { transform: scale(0.95); }
+
+  /* Instruction */
+  .instruction {
+    text-align: center;
+    padding: 8px;
+    font-size: 13px;
+    color: #718096;
+    margin-bottom: 12px;
+  }
+
+  /* Voice Selector Bar */
+  .voice-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 20px;
+    background: #edf2f7;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .bar-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .bar-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #2b6cb0;
+    white-space: nowrap;
+    min-width: 130px;
+    text-align: right;
+  }
+  .voice-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .voice-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #4a5568;
+    white-space: nowrap;
+  }
+  .voice-group select {
+    padding: 5px 10px;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    font-size: 13px;
+    background: white;
+    color: #2d3748;
+    min-width: 160px;
+    cursor: pointer;
+  }
+  .voice-group select:focus { outline: none; border-color: #4c51bf; }
+  .voice-preview {
+    padding: 4px 12px;
+    border: none;
+    border-radius: 14px;
+    font-size: 12px;
+    cursor: pointer;
+    background: #e2e8f0;
+    color: #4a5568;
+    transition: all 0.15s;
+  }
+  .voice-preview:hover { background: #cbd5e0; }
+  .speed-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .speed-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #4a5568;
+  }
+  .speed-group input[type=range] {
+    width: 80px;
+    accent-color: #4c51bf;
+  }
+  .speed-val {
+    font-size: 12px;
+    color: #718096;
+    min-width: 32px;
+  }
+
+  /* Toggle switches */
+  .toggle-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toggle-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #4a5568;
+    white-space: nowrap;
+  }
+  .toggle-switch {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    cursor: pointer;
+  }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: #cbd5e0;
+    border-radius: 22px;
+    transition: 0.25s;
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    left: 3px;
+    bottom: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.25s;
+  }
+  .toggle-switch input:checked + .toggle-slider { background: #4c51bf; }
+  .toggle-switch input:checked + .toggle-slider::before { transform: translateX(18px); }
+
+  /* Language pill toggle */
+  .lang-toggle {
+    display: flex;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid #cbd5e0;
+  }
+  .lang-toggle button {
+    padding: 4px 14px;
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    background: white;
+    color: #718096;
+  }
+  .lang-toggle button.active {
+    background: #4c51bf;
+    color: white;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Chemistry Helper 化学助手</h1>
+  <p>Click any element or ion to hear pronunciation 点击任意元素或离子听发音</p>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('pt')">Periodic Table 元素周期表</button>
+  <button class="tab-btn" onclick="switchTab('ions')">Polyatomic Ions 多原子离子</button>
+</div>
+
+<div class="voice-bar">
+  <div class="bar-row">
+    <span class="bar-label">发音 Pronunciation:</span>
+    <div class="voice-group">
+      <label>English:</label>
+      <select id="voice-en" onchange="saveVoicePref()"></select>
+      <button class="voice-preview" onclick="previewVoice('en')">&#9654;</button>
+    </div>
+    <div class="voice-group">
+      <label>中文:</label>
+      <select id="voice-cn" onchange="saveVoicePref()"></select>
+      <button class="voice-preview" onclick="previewVoice('cn')">&#9654;</button>
+    </div>
+    <div class="speed-group">
+      <label>语速:</label>
+      <input type="range" id="speed-slider" min="0.5" max="1.5" step="0.1" value="0.85" oninput="updateSpeed()">
+      <span class="speed-val" id="speed-val">0.85x</span>
+    </div>
+    <div class="toggle-group">
+      <label>点击发音:</label>
+      <div class="lang-toggle" id="lang-toggle">
+        <button class="active" onclick="setClickLang('en')">English</button>
+        <button onclick="setClickLang('cn')">中文</button>
+      </div>
+    </div>
+  </div>
+  <div class="bar-row">
+    <span class="bar-label">显示 Display:</span>
+    <div class="toggle-group">
+      <label>弹窗:</label>
+      <label class="toggle-switch">
+        <input type="checkbox" id="popup-toggle" checked onchange="savePopupPref()">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </div>
+</div>
+
+<div id="tab-pt" class="tab-content active">
+  <div class="pt-filter-row">
+    <span class="bar-hint">点击切换显隐</span>
+    <div class="filter-cell" id="filter-cell">
+      <span class="f-num">1</span>
+      <span class="f-sym">H</span>
+      <span class="f-item f-mass" id="f-mass" onclick="toggleFilter('mass')" title="点击切换原子量显示">1.008</span>
+      <span class="f-item f-cn" id="f-cn" onclick="toggleFilter('cn')" title="点击切换中文名显示">氢</span>
+      <span class="f-item f-en" id="f-en" onclick="toggleFilter('en')" title="点击切换英文名显示">Hydrogen</span>
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="pt-container">
+    <div class="pt-grid" id="pt-grid"></div>
+  </div>
+</div>
+
+<div id="tab-ions" class="tab-content">
+  <div class="ion-filter-bar" id="ion-filter-bar"></div>
+  <div class="ions-container">
+    <table class="ions-table" id="ions-table"></table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+// ===== TAB SWITCHING =====
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    b.classList.toggle('active', (tab==='pt' && i===0) || (tab==='ions' && i===1));
+  });
+  document.getElementById('tab-pt').classList.toggle('active', tab==='pt');
+  document.getElementById('tab-ions').classList.toggle('active', tab==='ions');
+}
+
+// ===== VOICE MANAGEMENT =====
+let allVoices = [];
+let speechRate = 0.85;
+
+function loadVoices() {
+  allVoices = speechSynthesis.getVoices();
+  if (allVoices.length === 0) return;
+  const enSelect = document.getElementById('voice-en');
+  const cnSelect = document.getElementById('voice-cn');
+  const enVoices = allVoices.filter(v => v.lang.startsWith('en'));
+  const cnVoices = allVoices.filter(v => v.lang.startsWith('zh'));
+  // Sort: online voices first, then by name
+  function sortVoices(voices) {
+    return voices.sort((a, b) => {
+      if (!a.localService && b.localService) return -1;
+      if (a.localService && !b.localService) return 1;
+      return a.name.localeCompare(b.name);
+    });
+  }
+  // Re-populate sorted
+  enSelect.innerHTML = '';
+  sortVoices(enVoices).forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v.name;
+    opt.textContent = v.name.replace(/Microsoft |Google |Apple /,'') + (v.localService ? '' : ' [Online]');
+    enSelect.appendChild(opt);
+  });
+  cnSelect.innerHTML = '';
+  sortVoices(cnVoices).forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v.name;
+    opt.textContent = v.name.replace(/Microsoft |Google |Apple /,'') + (v.localService ? '' : ' [Online]');
+    cnSelect.appendChild(opt);
+  });
+  if (cnVoices.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '(No Chinese voice available)';
+    cnSelect.appendChild(opt);
+  }
+  // Pick best default: prefer online Google voices
+  function pickBest(voices, select) {
+    const online = voices.filter(v => !v.localService);
+    const google = online.find(v => /Google/i.test(v.name));
+    if (google) return google.name;
+    if (online.length > 0) return online[0].name;
+    return voices.length > 0 ? voices[0].name : '';
+  }
+  const defaultEn = pickBest(enVoices, enSelect);
+  const defaultCn = pickBest(cnVoices, cnSelect);
+  if (defaultEn) enSelect.value = defaultEn;
+  if (defaultCn) cnSelect.value = defaultCn;
+
+  const savedEn = localStorage.getItem('chem-voice-en');
+  const savedCn = localStorage.getItem('chem-voice-cn');
+  const savedSpeed = localStorage.getItem('chem-speed');
+  if (savedEn && enVoices.find(v => v.name === savedEn)) enSelect.value = savedEn;
+  if (savedCn && cnVoices.find(v => v.name === savedCn)) cnSelect.value = savedCn;
+  if (savedSpeed) {
+    speechRate = parseFloat(savedSpeed);
+    document.getElementById('speed-slider').value = speechRate;
+    document.getElementById('speed-val').textContent = speechRate.toFixed(2) + 'x';
+  }
+}
+function saveVoicePref() {
+  localStorage.setItem('chem-voice-en', document.getElementById('voice-en').value);
+  localStorage.setItem('chem-voice-cn', document.getElementById('voice-cn').value);
+}
+function updateSpeed() {
+  speechRate = parseFloat(document.getElementById('speed-slider').value);
+  document.getElementById('speed-val').textContent = speechRate.toFixed(2) + 'x';
+  localStorage.setItem('chem-speed', speechRate);
+}
+function getSelectedVoice(lang) {
+  const selectId = lang.startsWith('en') ? 'voice-en' : 'voice-cn';
+  const selectedName = document.getElementById(selectId).value;
+  return allVoices.find(v => v.name === selectedName) || null;
+}
+function previewVoice(type) {
+  const text = type === 'en' ? 'Hydrogen, Oxygen, Carbon' : '氢，氧，碳';
+  speak(text, type === 'en' ? 'en-US' : 'zh-CN');
+}
+
+// ===== POPUP & LANGUAGE TOGGLE =====
+let popupEnabled = true;
+let clickLang = 'en';
+function savePopupPref() {
+  popupEnabled = document.getElementById('popup-toggle').checked;
+  localStorage.setItem('chem-popup', popupEnabled);
+}
+function setClickLang(lang) {
+  clickLang = lang;
+  const btns = document.querySelectorAll('#lang-toggle button');
+  btns[0].classList.toggle('active', lang === 'en');
+  btns[1].classList.toggle('active', lang === 'cn');
+  localStorage.setItem('chem-click-lang', lang);
+}
+
+// ===== DISPLAY FILTERS =====
+let showCn = true;
+let showEn = true;
+let showMass = true;
+
+function toggleFilter(type) {
+  if (type === 'cn') { showCn = !showCn; localStorage.setItem('chem-show-cn', showCn); }
+  if (type === 'en') { showEn = !showEn; localStorage.setItem('chem-show-en', showEn); }
+  if (type === 'mass') { showMass = !showMass; localStorage.setItem('chem-show-mass', showMass); }
+  updateFilterCell();
+  applyDisplayMode();
+}
+function updateFilterCell() {
+  document.getElementById('f-cn').classList.toggle('off', !showCn);
+  document.getElementById('f-en').classList.toggle('off', !showEn);
+  document.getElementById('f-mass').classList.toggle('off', !showMass);
+}
+function applyDisplayMode() {
+  document.querySelectorAll('.pt-cell .cn-name').forEach(el => {
+    el.classList.toggle('name-hidden', !showCn);
+  });
+  document.querySelectorAll('.pt-cell .en-name').forEach(el => {
+    el.classList.toggle('name-hidden', !showEn);
+  });
+  document.querySelectorAll('.pt-cell .atomic-mass').forEach(el => {
+    el.classList.toggle('name-hidden', !showMass);
+  });
+  document.querySelectorAll('.ion-cn-col').forEach(el => {
+    el.classList.toggle('name-hidden', !showCn);
+  });
+  document.querySelectorAll('.ion-en-col').forEach(el => {
+    el.classList.toggle('name-hidden', !showEn);
+  });
+  document.querySelectorAll('.ion-mass-col').forEach(el => {
+    el.classList.toggle('name-hidden', !showMass);
+  });
+}
+
+function restoreToggles() {
+  const savedPopup = localStorage.getItem('chem-popup');
+  if (savedPopup !== null) {
+    popupEnabled = savedPopup === 'true';
+    document.getElementById('popup-toggle').checked = popupEnabled;
+  }
+  const savedLang = localStorage.getItem('chem-click-lang');
+  if (savedLang) setClickLang(savedLang);
+  const savedCn = localStorage.getItem('chem-show-cn');
+  if (savedCn !== null) showCn = savedCn === 'true';
+  const savedEn = localStorage.getItem('chem-show-en');
+  if (savedEn !== null) showEn = savedEn === 'true';
+  const savedMass = localStorage.getItem('chem-show-mass');
+  if (savedMass !== null) showMass = savedMass === 'true';
+  updateFilterCell();
+}
+
+function handleElementClick(el) {
+  if (popupEnabled) {
+    showElementModal(el);
+  } else {
+    const text = clickLang === 'en' ? el.en : el.cn;
+    speak(text, clickLang === 'en' ? 'en-US' : 'zh-CN');
+  }
+}
+function handleIonClick(ion) {
+  if (popupEnabled) {
+    showIonModal(ion);
+  } else {
+    const text = clickLang === 'en' ? ion.en : ion.cn;
+    speak(text, clickLang === 'en' ? 'en-US' : 'zh-CN');
+  }
+}
+
+// ===== TEXT-TO-SPEECH =====
+function speak(text, lang) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  u.rate = speechRate;
+  const voice = getSelectedVoice(lang);
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+restoreToggles();
+
+// ===== MODAL =====
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-overlay') || e.target.classList.contains('modal-close')) {
+    document.getElementById('modal-overlay').classList.remove('show');
+    speechSynthesis.cancel();
+  }
+}
+function showElementModal(el) {
+  const m = document.getElementById('modal');
+  m.innerHTML = `
+    <button class="modal-close" onclick="closeModal(event)">&times;</button>
+    <div class="m-num">Atomic Number ${el.num}</div>
+    <div class="m-symbol">${el.sym}</div>
+    <div class="m-mass">Atomic Mass: ${el.mass}</div>
+    <div class="m-en">${el.en}</div>
+    <div class="m-ipa">${el.ipa}</div>
+    <div class="m-cn">${el.cn}</div>
+    <div class="m-pinyin">${el.pinyin || ''}</div>
+    <div style="margin-top:12px">
+      <button class="speak-btn speak-en" onclick="speak('${el.en}','en-US')">&#128264; English</button>
+      <button class="speak-btn speak-cn" onclick="speak('${el.cn}','zh-CN')">&#128264; 中文</button>
+    </div>
+  `;
+  document.getElementById('modal-overlay').classList.add('show');
+  setTimeout(() => speak(el.en, 'en-US'), 200);
+}
+function showIonModal(ion) {
+  const m = document.getElementById('modal');
+  m.innerHTML = `
+    <button class="modal-close" onclick="closeModal(event)">&times;</button>
+    <div class="m-symbol" style="font-size:32px">${ion.formulaHtml}</div>
+    <div class="m-en" style="margin-top:8px">${ion.en}</div>
+    <div class="m-ipa">${ion.ipa}</div>
+    <div class="m-cn">${ion.cn}</div>
+    <div class="m-formula">${ion.formula}</div>
+    <div style="margin-top:12px">
+      <button class="speak-btn speak-en" onclick="speak('${ion.en}','en-US')">&#128264; English</button>
+      <button class="speak-btn speak-cn" onclick="speak('${ion.cn}','zh-CN')">&#128264; 中文</button>
+    </div>
+  `;
+  document.getElementById('modal-overlay').classList.add('show');
+  setTimeout(() => speak(ion.en, 'en-US'), 200);
+}
+
+// ===== ELEMENT DATA =====
+const elements = [
+  {num:1,sym:"H",en:"Hydrogen",cn:"氢",pinyin:"qīng",ipa:"/ˈhaɪdrədʒən/",mass:"1.008",cat:"nonmetal",row:1,col:1},
+  {num:2,sym:"He",en:"Helium",cn:"氦",pinyin:"hài",ipa:"/ˈhiːliəm/",mass:"4.003",cat:"noble",row:1,col:18},
+  {num:3,sym:"Li",en:"Lithium",cn:"锂",pinyin:"lǐ",ipa:"/ˈlɪθiəm/",mass:"6.941",cat:"alkali",row:2,col:1},
+  {num:4,sym:"Be",en:"Beryllium",cn:"铍",pinyin:"pí",ipa:"/bəˈrɪliəm/",mass:"9.012",cat:"alkaline",row:2,col:2},
+  {num:5,sym:"B",en:"Boron",cn:"硼",pinyin:"péng",ipa:"/ˈbɔːrɒn/",mass:"10.81",cat:"metalloid",row:2,col:13},
+  {num:6,sym:"C",en:"Carbon",cn:"碳",pinyin:"tàn",ipa:"/ˈkɑːrbən/",mass:"12.011",cat:"nonmetal",row:2,col:14},
+  {num:7,sym:"N",en:"Nitrogen",cn:"氮",pinyin:"dàn",ipa:"/ˈnaɪtrədʒən/",mass:"14.007",cat:"nonmetal",row:2,col:15},
+  {num:8,sym:"O",en:"Oxygen",cn:"氧",pinyin:"yǎng",ipa:"/ˈɒksɪdʒən/",mass:"15.999",cat:"nonmetal",row:2,col:16},
+  {num:9,sym:"F",en:"Fluorine",cn:"氟",pinyin:"fú",ipa:"/ˈflʊəriːn/",mass:"18.998",cat:"halogen",row:2,col:17},
+  {num:10,sym:"Ne",en:"Neon",cn:"氖",pinyin:"nǎi",ipa:"/ˈniːɒn/",mass:"20.180",cat:"noble",row:2,col:18},
+  {num:11,sym:"Na",en:"Sodium",cn:"钠",pinyin:"nà",ipa:"/ˈsoʊdiəm/",mass:"22.990",cat:"alkali",row:3,col:1},
+  {num:12,sym:"Mg",en:"Magnesium",cn:"镁",pinyin:"měi",ipa:"/mæɡˈniːziəm/",mass:"24.305",cat:"alkaline",row:3,col:2},
+  {num:13,sym:"Al",en:"Aluminum",cn:"铝",pinyin:"lǚ",ipa:"/əˈluːmɪnəm/",mass:"26.982",cat:"post-transition",row:3,col:13},
+  {num:14,sym:"Si",en:"Silicon",cn:"硅",pinyin:"guī",ipa:"/ˈsɪlɪkən/",mass:"28.086",cat:"metalloid",row:3,col:14},
+  {num:15,sym:"P",en:"Phosphorus",cn:"磷",pinyin:"lín",ipa:"/ˈfɒsfərəs/",mass:"30.974",cat:"nonmetal",row:3,col:15},
+  {num:16,sym:"S",en:"Sulfur",cn:"硫",pinyin:"liú",ipa:"/ˈsʌlfər/",mass:"32.066",cat:"nonmetal",row:3,col:16},
+  {num:17,sym:"Cl",en:"Chlorine",cn:"氯",pinyin:"lǜ",ipa:"/ˈklɔːriːn/",mass:"35.453",cat:"halogen",row:3,col:17},
+  {num:18,sym:"Ar",en:"Argon",cn:"氩",pinyin:"yà",ipa:"/ˈɑːrɡɒn/",mass:"39.948",cat:"noble",row:3,col:18},
+  {num:19,sym:"K",en:"Potassium",cn:"钾",pinyin:"jiǎ",ipa:"/pəˈtæsiəm/",mass:"39.098",cat:"alkali",row:4,col:1},
+  {num:20,sym:"Ca",en:"Calcium",cn:"钙",pinyin:"gài",ipa:"/ˈkælsiəm/",mass:"40.08",cat:"alkaline",row:4,col:2},
+  {num:21,sym:"Sc",en:"Scandium",cn:"钪",pinyin:"kàng",ipa:"/ˈskændiəm/",mass:"44.956",cat:"transition",row:4,col:3},
+  {num:22,sym:"Ti",en:"Titanium",cn:"钛",pinyin:"tài",ipa:"/taɪˈteɪniəm/",mass:"47.88",cat:"transition",row:4,col:4},
+  {num:23,sym:"V",en:"Vanadium",cn:"钒",pinyin:"fán",ipa:"/vəˈneɪdiəm/",mass:"50.942",cat:"transition",row:4,col:5},
+  {num:24,sym:"Cr",en:"Chromium",cn:"铬",pinyin:"gè",ipa:"/ˈkroʊmiəm/",mass:"51.996",cat:"transition",row:4,col:6},
+  {num:25,sym:"Mn",en:"Manganese",cn:"锰",pinyin:"měng",ipa:"/ˈmæŋɡəniːz/",mass:"54.938",cat:"transition",row:4,col:7},
+  {num:26,sym:"Fe",en:"Iron",cn:"铁",pinyin:"tiě",ipa:"/ˈaɪərn/",mass:"55.847",cat:"transition",row:4,col:8},
+  {num:27,sym:"Co",en:"Cobalt",cn:"钴",pinyin:"gǔ",ipa:"/ˈkoʊbɔːlt/",mass:"58.933",cat:"transition",row:4,col:9},
+  {num:28,sym:"Ni",en:"Nickel",cn:"镍",pinyin:"niè",ipa:"/ˈnɪkəl/",mass:"58.69",cat:"transition",row:4,col:10},
+  {num:29,sym:"Cu",en:"Copper",cn:"铜",pinyin:"tóng",ipa:"/ˈkɒpər/",mass:"63.546",cat:"transition",row:4,col:11},
+  {num:30,sym:"Zn",en:"Zinc",cn:"锌",pinyin:"xīn",ipa:"/zɪŋk/",mass:"65.39",cat:"transition",row:4,col:12},
+  {num:31,sym:"Ga",en:"Gallium",cn:"镓",pinyin:"jiā",ipa:"/ˈɡæliəm/",mass:"69.72",cat:"post-transition",row:4,col:13},
+  {num:32,sym:"Ge",en:"Germanium",cn:"锗",pinyin:"zhě",ipa:"/dʒɜːrˈmeɪniəm/",mass:"72.61",cat:"metalloid",row:4,col:14},
+  {num:33,sym:"As",en:"Arsenic",cn:"砷",pinyin:"shēn",ipa:"/ˈɑːrsənɪk/",mass:"74.922",cat:"metalloid",row:4,col:15},
+  {num:34,sym:"Se",en:"Selenium",cn:"硒",pinyin:"xī",ipa:"/sɪˈliːniəm/",mass:"78.96",cat:"nonmetal",row:4,col:16},
+  {num:35,sym:"Br",en:"Bromine",cn:"溴",pinyin:"xiù",ipa:"/ˈbroʊmiːn/",mass:"79.904",cat:"halogen",row:4,col:17},
+  {num:36,sym:"Kr",en:"Krypton",cn:"氪",pinyin:"kè",ipa:"/ˈkrɪptɒn/",mass:"83.80",cat:"noble",row:4,col:18},
+  {num:37,sym:"Rb",en:"Rubidium",cn:"铷",pinyin:"rú",ipa:"/ruːˈbɪdiəm/",mass:"85.468",cat:"alkali",row:5,col:1},
+  {num:38,sym:"Sr",en:"Strontium",cn:"锶",pinyin:"sī",ipa:"/ˈstrɒntiəm/",mass:"87.62",cat:"alkaline",row:5,col:2},
+  {num:39,sym:"Y",en:"Yttrium",cn:"钇",pinyin:"yǐ",ipa:"/ˈɪtriəm/",mass:"88.906",cat:"transition",row:5,col:3},
+  {num:40,sym:"Zr",en:"Zirconium",cn:"锆",pinyin:"gào",ipa:"/zɜːrˈkoʊniəm/",mass:"91.224",cat:"transition",row:5,col:4},
+  {num:41,sym:"Nb",en:"Niobium",cn:"铌",pinyin:"ní",ipa:"/naɪˈoʊbiəm/",mass:"92.906",cat:"transition",row:5,col:5},
+  {num:42,sym:"Mo",en:"Molybdenum",cn:"钼",pinyin:"mù",ipa:"/məˈlɪbdənəm/",mass:"95.94",cat:"transition",row:5,col:6},
+  {num:43,sym:"Tc",en:"Technetium",cn:"锝",pinyin:"dé",ipa:"/tɛkˈniːʃiəm/",mass:"(98)",cat:"transition",row:5,col:7},
+  {num:44,sym:"Ru",en:"Ruthenium",cn:"钌",pinyin:"liǎo",ipa:"/ruːˈθiːniəm/",mass:"101.07",cat:"transition",row:5,col:8},
+  {num:45,sym:"Rh",en:"Rhodium",cn:"铑",pinyin:"lǎo",ipa:"/ˈroʊdiəm/",mass:"102.906",cat:"transition",row:5,col:9},
+  {num:46,sym:"Pd",en:"Palladium",cn:"钯",pinyin:"bǎ",ipa:"/pəˈleɪdiəm/",mass:"106.42",cat:"transition",row:5,col:10},
+  {num:47,sym:"Ag",en:"Silver",cn:"银",pinyin:"yín",ipa:"/ˈsɪlvər/",mass:"107.868",cat:"transition",row:5,col:11},
+  {num:48,sym:"Cd",en:"Cadmium",cn:"镉",pinyin:"gé",ipa:"/ˈkædmiəm/",mass:"112.41",cat:"transition",row:5,col:12},
+  {num:49,sym:"In",en:"Indium",cn:"铟",pinyin:"yīn",ipa:"/ˈɪndiəm/",mass:"114.82",cat:"post-transition",row:5,col:13},
+  {num:50,sym:"Sn",en:"Tin",cn:"锡",pinyin:"xī",ipa:"/tɪn/",mass:"118.71",cat:"post-transition",row:5,col:14},
+  {num:51,sym:"Sb",en:"Antimony",cn:"锑",pinyin:"tī",ipa:"/ˈæntɪmoʊni/",mass:"121.763",cat:"metalloid",row:5,col:15},
+  {num:52,sym:"Te",en:"Tellurium",cn:"碲",pinyin:"dì",ipa:"/tɛˈlʊəriəm/",mass:"127.60",cat:"metalloid",row:5,col:16},
+  {num:53,sym:"I",en:"Iodine",cn:"碘",pinyin:"diǎn",ipa:"/ˈaɪədiːn/",mass:"126.904",cat:"halogen",row:5,col:17},
+  {num:54,sym:"Xe",en:"Xenon",cn:"氙",pinyin:"xiān",ipa:"/ˈziːnɒn/",mass:"131.29",cat:"noble",row:5,col:18},
+  {num:55,sym:"Cs",en:"Cesium",cn:"铯",pinyin:"sè",ipa:"/ˈsiːziəm/",mass:"132.905",cat:"alkali",row:6,col:1},
+  {num:56,sym:"Ba",en:"Barium",cn:"钡",pinyin:"bèi",ipa:"/ˈbɛəriəm/",mass:"137.33",cat:"alkaline",row:6,col:2},
+  {num:72,sym:"Hf",en:"Hafnium",cn:"铪",pinyin:"hā",ipa:"/ˈhæfniəm/",mass:"178.49",cat:"transition",row:6,col:4},
+  {num:73,sym:"Ta",en:"Tantalum",cn:"钽",pinyin:"tǎn",ipa:"/ˈtæntələm/",mass:"180.948",cat:"transition",row:6,col:5},
+  {num:74,sym:"W",en:"Tungsten",cn:"钨",pinyin:"wū",ipa:"/ˈtʌŋstən/",mass:"183.84",cat:"transition",row:6,col:6},
+  {num:75,sym:"Re",en:"Rhenium",cn:"铼",pinyin:"lái",ipa:"/ˈriːniəm/",mass:"186.207",cat:"transition",row:6,col:7},
+  {num:76,sym:"Os",en:"Osmium",cn:"锇",pinyin:"é",ipa:"/ˈɒzmiəm/",mass:"190.23",cat:"transition",row:6,col:8},
+  {num:77,sym:"Ir",en:"Iridium",cn:"铱",pinyin:"yī",ipa:"/ɪˈrɪdiəm/",mass:"192.22",cat:"transition",row:6,col:9},
+  {num:78,sym:"Pt",en:"Platinum",cn:"铂",pinyin:"bó",ipa:"/ˈplætɪnəm/",mass:"195.08",cat:"transition",row:6,col:10},
+  {num:79,sym:"Au",en:"Gold",cn:"金",pinyin:"jīn",ipa:"/ɡoʊld/",mass:"196.967",cat:"transition",row:6,col:11},
+  {num:80,sym:"Hg",en:"Mercury",cn:"汞",pinyin:"gǒng",ipa:"/ˈmɜːrkjʊri/",mass:"200.59",cat:"transition",row:6,col:12},
+  {num:81,sym:"Tl",en:"Thallium",cn:"铊",pinyin:"tā",ipa:"/ˈθæliəm/",mass:"204.383",cat:"post-transition",row:6,col:13},
+  {num:82,sym:"Pb",en:"Lead",cn:"铅",pinyin:"qiān",ipa:"/lɛd/",mass:"207.2",cat:"post-transition",row:6,col:14},
+  {num:83,sym:"Bi",en:"Bismuth",cn:"铋",pinyin:"bì",ipa:"/ˈbɪzməθ/",mass:"208.980",cat:"post-transition",row:6,col:15},
+  {num:84,sym:"Po",en:"Polonium",cn:"钋",pinyin:"pō",ipa:"/pəˈloʊniəm/",mass:"(209)",cat:"metalloid",row:6,col:16},
+  {num:85,sym:"At",en:"Astatine",cn:"砹",pinyin:"ài",ipa:"/ˈæstətiːn/",mass:"(210)",cat:"halogen",row:6,col:17},
+  {num:86,sym:"Rn",en:"Radon",cn:"氡",pinyin:"dōng",ipa:"/ˈreɪdɒn/",mass:"(222)",cat:"noble",row:6,col:18},
+  {num:87,sym:"Fr",en:"Francium",cn:"钫",pinyin:"fāng",ipa:"/ˈfrænsiəm/",mass:"(223)",cat:"alkali",row:7,col:1},
+  {num:88,sym:"Ra",en:"Radium",cn:"镭",pinyin:"léi",ipa:"/ˈreɪdiəm/",mass:"226.025",cat:"alkaline",row:7,col:2},
+  {num:104,sym:"Rf",en:"Rutherfordium",cn:"𬬻",pinyin:"lú",ipa:"/ˌrʌðərˈfɔːrdiəm/",mass:"(261)",cat:"transition",row:7,col:4},
+  {num:105,sym:"Db",en:"Dubnium",cn:"𬭊",pinyin:"dù",ipa:"/ˈduːbniəm/",mass:"(262)",cat:"transition",row:7,col:5},
+  {num:106,sym:"Sg",en:"Seaborgium",cn:"𬭳",pinyin:"xǐ",ipa:"/siːˈbɔːrɡiəm/",mass:"(263)",cat:"transition",row:7,col:6},
+  {num:107,sym:"Bh",en:"Bohrium",cn:"𬭛",pinyin:"bō",ipa:"/ˈbɔːriəm/",mass:"(262)",cat:"transition",row:7,col:7},
+  {num:108,sym:"Hs",en:"Hassium",cn:"𬭶",pinyin:"hēi",ipa:"/ˈhæsiəm/",mass:"(265)",cat:"transition",row:7,col:8},
+  {num:109,sym:"Mt",en:"Meitnerium",cn:"鿏",pinyin:"mài",ipa:"/maɪtˈnɪəriəm/",mass:"(265)",cat:"transition",row:7,col:9},
+  {num:110,sym:"Ds",en:"Darmstadtium",cn:"鿔",pinyin:"dá",ipa:"/dɑːrmˈʃtætiəm/",mass:"(269)",cat:"transition",row:7,col:10},
+  {num:111,sym:"Rg",en:"Roentgenium",cn:"𬬭",pinyin:"lún",ipa:"/ˈrɛntɡeniəm/",mass:"(272)",cat:"transition",row:7,col:11},
+  {num:112,sym:"Cn",en:"Copernicium",cn:"鿔",pinyin:"gē",ipa:"/koʊˈpɜːrnɪsiəm/",mass:"(277)",cat:"transition",row:7,col:12},
+  {num:113,sym:"Nh",en:"Nihonium",cn:"鿭",pinyin:"nǐ",ipa:"/nɪˈhoʊniəm/",mass:"(286)",cat:"post-transition",row:7,col:13},
+  {num:114,sym:"Fl",en:"Flerovium",cn:"𫓧",pinyin:"fū",ipa:"/flɛˈroʊviəm/",mass:"(289)",cat:"post-transition",row:7,col:14},
+  {num:115,sym:"Mc",en:"Moscovium",cn:"镆",pinyin:"mò",ipa:"/mɒˈskoʊviəm/",mass:"(290)",cat:"post-transition",row:7,col:15},
+  {num:116,sym:"Lv",en:"Livermorium",cn:"鿫",pinyin:"lì",ipa:"/ˌlɪvərˈmɔːriəm/",mass:"(293)",cat:"post-transition",row:7,col:16},
+  {num:117,sym:"Ts",en:"Tennessine",cn:"鿬",pinyin:"tián",ipa:"/ˈtɛnəsiːn/",mass:"(294)",cat:"halogen",row:7,col:17},
+  {num:118,sym:"Og",en:"Oganesson",cn:"鿫",pinyin:"ào",ipa:"/ˌoʊɡəˈnɛsɒn/",mass:"(294)",cat:"noble",row:7,col:18},
+  // Lanthanides (row 9)
+  {num:57,sym:"La",en:"Lanthanum",cn:"镧",pinyin:"lán",ipa:"/ˈlænθənəm/",mass:"138.906",cat:"lanthanide",row:9,col:3},
+  {num:58,sym:"Ce",en:"Cerium",cn:"铈",pinyin:"shì",ipa:"/ˈsɪəriəm/",mass:"140.12",cat:"lanthanide",row:9,col:4},
+  {num:59,sym:"Pr",en:"Praseodymium",cn:"镨",pinyin:"pǔ",ipa:"/ˌpreɪziːoʊˈdɪmiəm/",mass:"140.908",cat:"lanthanide",row:9,col:5},
+  {num:60,sym:"Nd",en:"Neodymium",cn:"钕",pinyin:"nǚ",ipa:"/ˌniːoʊˈdɪmiəm/",mass:"144.24",cat:"lanthanide",row:9,col:6},
+  {num:61,sym:"Pm",en:"Promethium",cn:"钷",pinyin:"pǒ",ipa:"/prəˈmiːθiəm/",mass:"(145)",cat:"lanthanide",row:9,col:7},
+  {num:62,sym:"Sm",en:"Samarium",cn:"钐",pinyin:"shān",ipa:"/səˈmɛəriəm/",mass:"150.36",cat:"lanthanide",row:9,col:8},
+  {num:63,sym:"Eu",en:"Europium",cn:"铕",pinyin:"yǒu",ipa:"/jʊˈroʊpiəm/",mass:"151.97",cat:"lanthanide",row:9,col:9},
+  {num:64,sym:"Gd",en:"Gadolinium",cn:"钆",pinyin:"gá",ipa:"/ˌɡædəˈlɪniəm/",mass:"157.25",cat:"lanthanide",row:9,col:10},
+  {num:65,sym:"Tb",en:"Terbium",cn:"铽",pinyin:"tè",ipa:"/ˈtɜːrbiəm/",mass:"158.925",cat:"lanthanide",row:9,col:11},
+  {num:66,sym:"Dy",en:"Dysprosium",cn:"镝",pinyin:"dī",ipa:"/dɪsˈproʊziəm/",mass:"162.50",cat:"lanthanide",row:9,col:12},
+  {num:67,sym:"Ho",en:"Holmium",cn:"钬",pinyin:"huǒ",ipa:"/ˈhoʊlmiəm/",mass:"164.930",cat:"lanthanide",row:9,col:13},
+  {num:68,sym:"Er",en:"Erbium",cn:"铒",pinyin:"ěr",ipa:"/ˈɜːrbiəm/",mass:"167.26",cat:"lanthanide",row:9,col:14},
+  {num:69,sym:"Tm",en:"Thulium",cn:"铥",pinyin:"diū",ipa:"/ˈθjuːliəm/",mass:"168.934",cat:"lanthanide",row:9,col:15},
+  {num:70,sym:"Yb",en:"Ytterbium",cn:"镱",pinyin:"yì",ipa:"/ɪˈtɜːrbiəm/",mass:"173.04",cat:"lanthanide",row:9,col:16},
+  {num:71,sym:"Lu",en:"Lutetium",cn:"镥",pinyin:"lǔ",ipa:"/luːˈtiːʃiəm/",mass:"174.967",cat:"lanthanide",row:9,col:17},
+  // Actinides (row 10)
+  {num:89,sym:"Ac",en:"Actinium",cn:"锕",pinyin:"ā",ipa:"/ækˈtɪniəm/",mass:"227.028",cat:"actinide",row:10,col:3},
+  {num:90,sym:"Th",en:"Thorium",cn:"钍",pinyin:"tǔ",ipa:"/ˈθɔːriəm/",mass:"232.038",cat:"actinide",row:10,col:4},
+  {num:91,sym:"Pa",en:"Protactinium",cn:"镤",pinyin:"pú",ipa:"/ˌproʊtækˈtɪniəm/",mass:"231.036",cat:"actinide",row:10,col:5},
+  {num:92,sym:"U",en:"Uranium",cn:"铀",pinyin:"yóu",ipa:"/jʊˈreɪniəm/",mass:"238.029",cat:"actinide",row:10,col:6},
+  {num:93,sym:"Np",en:"Neptunium",cn:"镎",pinyin:"ná",ipa:"/nɛpˈtjuːniəm/",mass:"237.048",cat:"actinide",row:10,col:7},
+  {num:94,sym:"Pu",en:"Plutonium",cn:"钚",pinyin:"bù",ipa:"/pluːˈtoʊniəm/",mass:"(244)",cat:"actinide",row:10,col:8},
+  {num:95,sym:"Am",en:"Americium",cn:"镅",pinyin:"méi",ipa:"/ˌæmɪˈrɪsiəm/",mass:"(243)",cat:"actinide",row:10,col:9},
+  {num:96,sym:"Cm",en:"Curium",cn:"锔",pinyin:"jú",ipa:"/ˈkjʊəriəm/",mass:"(247)",cat:"actinide",row:10,col:10},
+  {num:97,sym:"Bk",en:"Berkelium",cn:"锫",pinyin:"péi",ipa:"/ˈbɜːrkliəm/",mass:"(247)",cat:"actinide",row:10,col:11},
+  {num:98,sym:"Cf",en:"Californium",cn:"锎",pinyin:"kāi",ipa:"/ˌkælɪˈfɔːrniəm/",mass:"(251)",cat:"actinide",row:10,col:12},
+  {num:99,sym:"Es",en:"Einsteinium",cn:"锿",pinyin:"āi",ipa:"/aɪnˈstaɪniəm/",mass:"(252)",cat:"actinide",row:10,col:13},
+  {num:100,sym:"Fm",en:"Fermium",cn:"镄",pinyin:"fèi",ipa:"/ˈfɜːrmiəm/",mass:"(257)",cat:"actinide",row:10,col:14},
+  {num:101,sym:"Md",en:"Mendelevium",cn:"钔",pinyin:"mén",ipa:"/ˌmɛndɪˈliːviəm/",mass:"(258)",cat:"actinide",row:10,col:15},
+  {num:102,sym:"No",en:"Nobelium",cn:"锘",pinyin:"nuò",ipa:"/noʊˈbɛliəm/",mass:"(259)",cat:"actinide",row:10,col:16},
+  {num:103,sym:"Lr",en:"Lawrencium",cn:"铹",pinyin:"láo",ipa:"/lɔːˈrɛnsiəm/",mass:"(262)",cat:"actinide",row:10,col:17},
+];
+
+// ===== POLYATOMIC ION DATA =====
+const ions = [
+  {section:"Common Negative Ions 常见阴离子"},
+  {en:"Acetate",cn:"醋酸根",formula:"C₂H₃O₂⁻",formulaHtml:"C<sub>2</sub>H<sub>3</sub>O<sub>2</sub><sup>−</sup>",ipa:"/ˈæsɪteɪt/",mass:"59.044"},
+  {en:"Aluminate",cn:"铝酸根",formula:"AlO₂⁻",formulaHtml:"AlO<sub>2</sub><sup>−</sup>",ipa:"/əˈluːmɪneɪt/",mass:"58.980"},
+  {en:"Amide",cn:"酰胺根",formula:"NH₂⁻",formulaHtml:"NH<sub>2</sub><sup>−</sup>",ipa:"/ˈæmaɪd/",mass:"16.023"},
+  {en:"Ammonium",cn:"铵根",formula:"NH₄⁺",formulaHtml:"NH<sub>4</sub><sup>+</sup>",ipa:"/əˈmoʊniəm/",mass:"18.039"},
+  {en:"Arsenate",cn:"砷酸根",formula:"AsO₄³⁻",formulaHtml:"AsO<sub>4</sub><sup>3−</sup>",ipa:"/ˈɑːrsɪneɪt/",mass:"138.918"},
+  {en:"Arsenite",cn:"亚砷酸根",formula:"AsO₃³⁻",formulaHtml:"AsO<sub>3</sub><sup>3−</sup>",ipa:"/ˈɑːrsɪnaɪt/",mass:"122.919"},
+  {en:"Azide",cn:"叠氮根",formula:"N₃⁻",formulaHtml:"N<sub>3</sub><sup>−</sup>",ipa:"/ˈæzaɪd/",mass:"42.021"},
+  {en:"Benzoate",cn:"苯甲酸根",formula:"C₆H₅COO⁻",formulaHtml:"C<sub>6</sub>H<sub>5</sub>COO<sup>−</sup>",ipa:"/ˈbɛnzoʊeɪt/",mass:"121.115"},
+  {en:"Borate",cn:"硼酸根",formula:"BO₃³⁻",formulaHtml:"BO<sub>3</sub><sup>3−</sup>",ipa:"/ˈbɔːreɪt/",mass:"58.807"},
+  {en:"Bromate",cn:"溴酸根",formula:"BrO₃⁻",formulaHtml:"BrO<sub>3</sub><sup>−</sup>",ipa:"/ˈbroʊmeɪt/",mass:"127.901"},
+  {en:"Carbonate",cn:"碳酸根",formula:"CO₃²⁻",formulaHtml:"CO<sub>3</sub><sup>2−</sup>",ipa:"/ˈkɑːrbəneɪt/",mass:"60.008"},
+  {en:"Chlorate",cn:"氯酸根",formula:"ClO₃⁻",formulaHtml:"ClO<sub>3</sub><sup>−</sup>",ipa:"/ˈklɔːreɪt/",mass:"83.450"},
+  {en:"Chlorite",cn:"亚氯酸根",formula:"ClO₂⁻",formulaHtml:"ClO<sub>2</sub><sup>−</sup>",ipa:"/ˈklɔːraɪt/",mass:"67.451"},
+  {en:"Chromate",cn:"铬酸根",formula:"CrO₄²⁻",formulaHtml:"CrO<sub>4</sub><sup>2−</sup>",ipa:"/ˈkroʊmeɪt/",mass:"115.992"},
+  {en:"Cyanide",cn:"氰根",formula:"CN⁻",formulaHtml:"CN<sup>−</sup>",ipa:"/ˈsaɪənaɪd/",mass:"26.018"},
+  {en:"Citrate",cn:"柠檬酸根",formula:"C₆H₅O₇³⁻",formulaHtml:"C<sub>6</sub>H<sub>5</sub>O<sub>7</sub><sup>3−</sup>",ipa:"/ˈsɪtreɪt/",mass:"189.099"},
+  {en:"Dichromate",cn:"重铬酸根",formula:"Cr₂O₇²⁻",formulaHtml:"Cr<sub>2</sub>O<sub>7</sub><sup>2−</sup>",ipa:"/daɪˈkroʊmeɪt/",mass:"215.985"},
+  {en:"Dihydrogen phosphate",cn:"磷酸二氢根",formula:"H₂PO₄⁻",formulaHtml:"H<sub>2</sub>PO<sub>4</sub><sup>−</sup>",ipa:"/daɪˈhaɪdrədʒən ˈfɒsfeɪt/",mass:"96.986"},
+  {en:"Fluorite",cn:"氟化物",formula:"F⁻",formulaHtml:"F<sup>−</sup>",ipa:"/ˈflʊəraɪt/",mass:"18.998"},
+  {en:"Formate",cn:"甲酸根",formula:"HCOO⁻",formulaHtml:"HCOO<sup>−</sup>",ipa:"/ˈfɔːrmeɪt/",mass:"45.017"},
+  {section:"Hydrogen & Oxy-Ions 含氢和含氧离子"},
+  {en:"Hexafluorosilicate",cn:"六氟硅酸根",formula:"SiF₆²⁻",formulaHtml:"SiF<sub>6</sub><sup>2−</sup>",ipa:"/ˌhɛksəˌflʊəroʊˈsɪlɪkeɪt/",mass:"142.074"},
+  {en:"Hydrogen carbonate",cn:"碳酸氢根(重碳酸根)",formula:"HCO₃⁻",formulaHtml:"HCO<sub>3</sub><sup>−</sup>",ipa:"/ˈhaɪdrədʒən ˈkɑːrbəneɪt/",mass:"61.016"},
+  {en:"Hydrogen phosphate",cn:"磷酸氢根",formula:"HPO₄²⁻",formulaHtml:"HPO<sub>4</sub><sup>2−</sup>",ipa:"/ˈhaɪdrədʒən ˈfɒsfeɪt/",mass:"95.978"},
+  {en:"Hydrogen sulfate",cn:"硫酸氢根",formula:"HSO₄⁻",formulaHtml:"HSO<sub>4</sub><sup>−</sup>",ipa:"/ˈhaɪdrədʒən ˈsʌlfeɪt/",mass:"97.070"},
+  {en:"Hydrogen sulfide",cn:"硫氢根",formula:"HS⁻",formulaHtml:"HS<sup>−</sup>",ipa:"/ˈhaɪdrədʒən ˈsʌlfaɪd/",mass:"33.074"},
+  {en:"Hydroxide",cn:"氢氧根",formula:"OH⁻",formulaHtml:"OH<sup>−</sup>",ipa:"/haɪˈdrɒksaɪd/",mass:"17.007"},
+  {en:"Hypochlorite",cn:"次氯酸根",formula:"ClO⁻",formulaHtml:"ClO<sup>−</sup>",ipa:"/ˌhaɪpəˈklɔːraɪt/",mass:"51.452"},
+  {en:"Iodate",cn:"碘酸根",formula:"IO₃⁻",formulaHtml:"IO<sub>3</sub><sup>−</sup>",ipa:"/ˈaɪədeɪt/",mass:"174.901"},
+  {en:"Manganate",cn:"锰酸根",formula:"MnO₄²⁻",formulaHtml:"MnO<sub>4</sub><sup>2−</sup>",ipa:"/ˈmæŋɡəneɪt/",mass:"118.934"},
+  {en:"Molybdate",cn:"钼酸根",formula:"MoO₄²⁻",formulaHtml:"MoO<sub>4</sub><sup>2−</sup>",ipa:"/məˈlɪbdeɪt/",mass:"159.936"},
+  {en:"Nitrate",cn:"硝酸根",formula:"NO₃⁻",formulaHtml:"NO<sub>3</sub><sup>−</sup>",ipa:"/ˈnaɪtreɪt/",mass:"62.004"},
+  {en:"Nitrite",cn:"亚硝酸根",formula:"NO₂⁻",formulaHtml:"NO<sub>2</sub><sup>−</sup>",ipa:"/ˈnaɪtraɪt/",mass:"46.005"},
+  {en:"Oxalate",cn:"草酸根",formula:"C₂O₄²⁻",formulaHtml:"C<sub>2</sub>O<sub>4</sub><sup>2−</sup>",ipa:"/ˈɒksəleɪt/",mass:"88.018"},
+  {en:"Perchlorate",cn:"高氯酸根",formula:"ClO₄⁻",formulaHtml:"ClO<sub>4</sub><sup>−</sup>",ipa:"/pərˈklɔːreɪt/",mass:"99.449"},
+  {en:"Periodate",cn:"高碘酸根",formula:"IO₄⁻",formulaHtml:"IO<sub>4</sub><sup>−</sup>",ipa:"/pəˈraɪədeɪt/",mass:"190.900"},
+  {en:"Permanganate",cn:"高锰酸根",formula:"MnO₄⁻",formulaHtml:"MnO<sub>4</sub><sup>−</sup>",ipa:"/pərˈmæŋɡəneɪt/",mass:"118.934"},
+  {en:"Peroxide",cn:"过氧根",formula:"O₂²⁻",formulaHtml:"O<sub>2</sub><sup>2−</sup>",ipa:"/pəˈrɒksaɪd/",mass:"31.998"},
+  {en:"Phosphate",cn:"磷酸根",formula:"PO₄³⁻",formulaHtml:"PO<sub>4</sub><sup>3−</sup>",ipa:"/ˈfɒsfeɪt/",mass:"94.970"},
+  {en:"Phosphite",cn:"亚磷酸根",formula:"PO₃³⁻",formulaHtml:"PO<sub>3</sub><sup>3−</sup>",ipa:"/ˈfɒsfaɪt/",mass:"78.971"},
+  {en:"Selenate",cn:"硒酸根",formula:"SeO₄²⁻",formulaHtml:"SeO<sub>4</sub><sup>2−</sup>",ipa:"/ˈsɛlɪneɪt/",mass:"142.956"},
+  {section:"Sulfur, Metal & Other Ions 硫、金属及其他离子"},
+  {en:"Silicate",cn:"硅酸根",formula:"SiO₃²⁻",formulaHtml:"SiO<sub>3</sub><sup>2−</sup>",ipa:"/ˈsɪlɪkeɪt/",mass:"76.083"},
+  {en:"Sulfate",cn:"硫酸根",formula:"SO₄²⁻",formulaHtml:"SO<sub>4</sub><sup>2−</sup>",ipa:"/ˈsʌlfeɪt/",mass:"96.062"},
+  {en:"Sulfite",cn:"亚硫酸根",formula:"SO₃²⁻",formulaHtml:"SO<sub>3</sub><sup>2−</sup>",ipa:"/ˈsʌlfaɪt/",mass:"80.063"},
+  {en:"Tartrate",cn:"酒石酸根",formula:"C₄H₄O₆²⁻",formulaHtml:"C<sub>4</sub>H<sub>4</sub>O<sub>6</sub><sup>2−</sup>",ipa:"/ˈtɑːrtreɪt/",mass:"148.070"},
+  {en:"Tellurate",cn:"碲酸根",formula:"TeO₄²⁻",formulaHtml:"TeO<sub>4</sub><sup>2−</sup>",ipa:"/ˈtɛljʊreɪt/",mass:"191.596"},
+  {en:"Thiocyanate",cn:"硫氰根",formula:"SCN⁻",formulaHtml:"SCN<sup>−</sup>",ipa:"/ˌθaɪoʊˈsaɪəneɪt/",mass:"58.084"},
+  {en:"Thiosulfate",cn:"硫代硫酸根",formula:"S₂O₃²⁻",formulaHtml:"S<sub>2</sub>O<sub>3</sub><sup>2−</sup>",ipa:"/ˌθaɪoʊˈsʌlfeɪt/",mass:"112.129"},
+  {en:"Tungstate",cn:"钨酸根",formula:"WO₄²⁻",formulaHtml:"WO<sub>4</sub><sup>2−</sup>",ipa:"/ˈtʌŋsteɪt/",mass:"247.836"},
+  {en:"Uranate",cn:"铀酸根",formula:"UO₄²⁻",formulaHtml:"UO<sub>4</sub><sup>2−</sup>",ipa:"/ˈjʊəreɪneɪt/",mass:"302.025"},
+  {section:"Metal Complex Ions 金属配位离子"},
+  {en:"Copper(I) Cuprous",cn:"亚铜离子",formula:"Cu⁺",formulaHtml:"Cu<sup>+</sup>",ipa:"/ˈkɒpər wʌn ˈkjuːprəs/",mass:"63.546"},
+  {en:"Copper(II) Cupric",cn:"铜离子",formula:"Cu²⁺",formulaHtml:"Cu<sup>2+</sup>",ipa:"/ˈkɒpər tuː ˈkjuːprɪk/",mass:"63.546"},
+  {en:"Iron(II) Ferrous",cn:"亚铁离子",formula:"Fe²⁺",formulaHtml:"Fe<sup>2+</sup>",ipa:"/ˈaɪərn tuː ˈfɛrəs/",mass:"55.847"},
+  {en:"Iron(III) Ferric",cn:"铁离子",formula:"Fe³⁺",formulaHtml:"Fe<sup>3+</sup>",ipa:"/ˈaɪərn θriː ˈfɛrɪk/",mass:"55.847"},
+  {en:"Hexacyanoferrate(II)",cn:"亚铁氰根",formula:"Fe(CN)₆⁴⁻",formulaHtml:"Fe(CN)<sub>6</sub><sup>4−</sup>",ipa:"/ˌhɛksəˌsaɪənoʊˈfɛreɪt/",mass:"211.955"},
+  {en:"Hexacyanoferrate(III)",cn:"铁氰根",formula:"Fe(CN)₆³⁻",formulaHtml:"Fe(CN)<sub>6</sub><sup>3−</sup>",ipa:"/ˌhɛksəˌsaɪənoʊˈfɛreɪt/",mass:"211.955"},
+  {en:"Lead(II) Plumbous",cn:"铅离子(二价)",formula:"Pb²⁺",formulaHtml:"Pb<sup>2+</sup>",ipa:"/lɛd tuː ˈplʌmbəs/",mass:"207.200"},
+  {en:"Lead(IV) Plumbic",cn:"铅离子(四价)",formula:"Pb⁴⁺",formulaHtml:"Pb<sup>4+</sup>",ipa:"/lɛd fɔːr ˈplʌmbɪk/",mass:"207.200"},
+  {en:"Mercury(I) Mercurous",cn:"亚汞离子",formula:"Hg₂²⁺",formulaHtml:"Hg<sub>2</sub><sup>2+</sup>",ipa:"/ˈmɜːrkjʊri wʌn mɜːrˈkjʊərəs/",mass:"401.180"},
+  {en:"Mercury(II) Mercuric",cn:"汞离子",formula:"Hg²⁺",formulaHtml:"Hg<sup>2+</sup>",ipa:"/ˈmɜːrkjʊri tuː mɜːrˈkjʊərɪk/",mass:"200.590"},
+  {en:"Tin(II) Stannous",cn:"亚锡离子",formula:"Sn²⁺",formulaHtml:"Sn<sup>2+</sup>",ipa:"/tɪn tuː ˈstænəs/",mass:"118.710"},
+  {en:"Tin(IV) Stannic",cn:"锡离子",formula:"Sn⁴⁺",formulaHtml:"Sn<sup>4+</sup>",ipa:"/tɪn fɔːr ˈstænɪk/",mass:"118.710"},
+];
+
+// ===== RENDER PERIODIC TABLE =====
+const catNames = {
+  alkali:"Alkali Metals 碱金属", alkaline:"Alkaline Earth 碱土金属",
+  transition:"Transition Metals 过渡金属", "post-transition":"Post-transition 后过渡金属",
+  metalloid:"Metalloids 准金属", nonmetal:"Nonmetals 非金属",
+  halogen:"Halogens 卤素", noble:"Noble Gases 惰性气体",
+  lanthanide:"Lanthanides 镧系", actinide:"Actinides 锕系"
+};
+const catColors = {
+  alkali:"#fff5f5", alkaline:"#fffaf0", transition:"#fffff0",
+  "post-transition":"#f0fff4", metalloid:"#e6fffa", nonmetal:"#ebf8ff",
+  halogen:"#faf5ff", noble:"#fff5f7", lanthanide:"#f5f0ff", actinide:"#fdf2f8"
+};
+
+// Group header info: number and roman numeral
+const groupInfo = [
+  null, // index 0 unused
+  {n:"1",r:"IA"},{n:"2",r:"IIA"},{n:"3",r:"IIIB"},{n:"4",r:"IVB"},{n:"5",r:"VB"},
+  {n:"6",r:"VIB"},{n:"7",r:"VIIB"},{n:"8",r:"VIII"},{n:"9",r:"VIII"},{n:"10",r:"VIII"},
+  {n:"11",r:"IB"},{n:"12",r:"IIB"},{n:"13",r:"IIIA"},{n:"14",r:"IVA"},{n:"15",r:"VA"},
+  {n:"16",r:"VIA"},{n:"17",r:"VIIA"},{n:"18",r:"VIIIA"}
+];
+
+const legendEl = document.getElementById('legend');
+Object.entries(catNames).forEach(([key, name]) => {
+  legendEl.innerHTML += `<div class="legend-item"><div class="legend-color" style="background:${catColors[key]}"></div>${name}</div>`;
+});
+
+const grid = document.getElementById('pt-grid');
+
+function buildPT() {
+  const CO = 1; // Column offset: +1 for period label column
+
+  const posMap = {};
+  elements.forEach(el => { posMap[el.row + '-' + el.col] = el; });
+
+  const topGroupRow = {};
+  elements
+    .filter(el => el.row >= 1 && el.row <= 7)
+    .forEach(el => {
+      if (!topGroupRow[el.col] || el.row < topGroupRow[el.col]) {
+        topGroupRow[el.col] = el.row;
+      }
+    });
+
+  const RO = 0;
+
+  // ===== Group headers float above the top element of each column =====
+  for (let c = 1; c <= 18; c++) {
+    const div = document.createElement('div');
+    div.className = 'group-header floating';
+    div.style.gridRow = topGroupRow[c] + RO;
+    div.style.gridColumn = c + CO;
+    div.innerHTML = `<span class="group-num">${groupInfo[c].n}</span><span class="group-roman">${groupInfo[c].r}</span>`;
+    grid.appendChild(div);
+  }
+
+  // ===== Period labels (col 1) =====
+  for (let r = 1; r <= 7; r++) {
+    const div = document.createElement('div');
+    div.className = 'period-header';
+    div.style.gridRow = r + RO;
+    div.style.gridColumn = 1;
+    div.textContent = r;
+    grid.appendChild(div);
+  }
+
+  // ===== Element cells rows 1-7 =====
+  for (let r = 1; r <= 7; r++) {
+    for (let c = 1; c <= 18; c++) {
+      const el = posMap[r + '-' + c];
+      if (el) {
+        const div = document.createElement('div');
+        div.className = `pt-cell cat-${el.cat}`;
+        div.style.gridRow = r + RO;
+        div.style.gridColumn = c + CO;
+        div.innerHTML = `<span class="atomic-num">${el.num}</span><span class="symbol">${el.sym}</span><span class="atomic-mass">${el.mass}</span><span class="cn-name">${el.cn}</span><span class="en-name">${el.en}</span>`;
+        div.onclick = () => handleElementClick(el);
+        grid.appendChild(div);
+      }
+    }
+  }
+
+  // Pointer labels in row 6 col 3 and row 7 col 3
+  const ptr1 = document.createElement('div');
+  ptr1.className = 'pt-label';
+  ptr1.style.gridRow = 6 + RO; ptr1.style.gridColumn = 3 + CO;
+  ptr1.textContent = '57-71';
+  grid.appendChild(ptr1);
+
+  const ptr2 = document.createElement('div');
+  ptr2.className = 'pt-label';
+  ptr2.style.gridRow = 7 + RO; ptr2.style.gridColumn = 3 + CO;
+  ptr2.textContent = '89-103';
+  grid.appendChild(ptr2);
+
+  // Separator row
+  const sep = document.createElement('div');
+  sep.className = 'pt-separator';
+  sep.style.gridRow = 8 + RO;
+  sep.style.gridColumn = '1 / -1';
+  grid.appendChild(sep);
+
+  // Lanthanides series label
+  const lbl1 = document.createElement('div');
+  lbl1.className = 'series-label lantha';
+  lbl1.style.gridRow = 9 + RO; lbl1.style.gridColumn = '1 / ' + (3 + CO);
+  lbl1.innerHTML = 'Lanthanide<br>Series<br>镧系';
+  grid.appendChild(lbl1);
+
+  // Actinides series label
+  const lbl2 = document.createElement('div');
+  lbl2.className = 'series-label actin';
+  lbl2.style.gridRow = 10 + RO; lbl2.style.gridColumn = '1 / ' + (3 + CO);
+  lbl2.innerHTML = 'Actinide<br>Series<br>锕系';
+  grid.appendChild(lbl2);
+
+  // Lanthanides & Actinides rows
+  for (let r = 9; r <= 10; r++) {
+    for (let c = 3; c <= 17; c++) {
+      const el = posMap[r + '-' + c];
+      if (el) {
+        const div = document.createElement('div');
+        div.className = `pt-cell cat-${el.cat}`;
+        div.style.gridRow = r + RO;
+        div.style.gridColumn = c + CO;
+        div.innerHTML = `<span class="atomic-num">${el.num}</span><span class="symbol">${el.sym}</span><span class="atomic-mass">${el.mass}</span><span class="cn-name">${el.cn}</span><span class="en-name">${el.en}</span>`;
+        div.onclick = () => handleElementClick(el);
+        grid.appendChild(div);
+      }
+    }
+  }
+}
+buildPT();
+
+// ===== ION TABLE COLUMN ORDER =====
+let ionColOrder = JSON.parse(localStorage.getItem('chem-ion-col-order') || '["en","formula","mass","cn"]');
+const ionColLabels = { en: 'Name', cn: '名称', formula: 'Formula', mass: 'Mass' };
+
+function moveCol(idx, dir) {
+  const newIdx = idx + dir;
+  if (newIdx < 0 || newIdx >= ionColOrder.length) return;
+  [ionColOrder[idx], ionColOrder[newIdx]] = [ionColOrder[newIdx], ionColOrder[idx]];
+  localStorage.setItem('chem-ion-col-order', JSON.stringify(ionColOrder));
+  renderColOrderBar();
+  buildIons();
+  applyDisplayMode();
+}
+
+const ionSampleData = { en: 'Hydroxide', cn: '氢氧根', formula: 'OH<sup>−</sup>', mass: '17.007' };
+let dragSrcIdx = null;
+
+// Touch drag state
+let touchDragEl = null;
+let touchClone = null;
+let touchStartX = 0;
+let touchStartY = 0;
+let touchMoved = false;
+
+function renderColOrderBar() {
+  const bar = document.getElementById('ion-filter-bar');
+  bar.innerHTML = '';
+  const hint = document.createElement('span');
+  hint.className = 'bar-hint';
+  hint.textContent = '拖拽调整列顺序 · 点击内容切换显隐';
+  bar.appendChild(hint);
+
+  const sample = document.createElement('div');
+  sample.className = 'ion-filter-sample';
+
+  ionColOrder.forEach((col, i) => {
+    const colDiv = document.createElement('div');
+    colDiv.className = 'ion-filter-col';
+    colDiv.draggable = true;
+    colDiv.dataset.idx = i;
+    colDiv.dataset.col = col;
+
+    if ((col === 'cn' && !showCn) || (col === 'en' && !showEn) || (col === 'mass' && !showMass)) {
+      colDiv.classList.add('off');
+    }
+
+    const header = document.createElement('div');
+    header.className = 'col-header';
+    header.textContent = ionColLabels[col];
+    colDiv.appendChild(header);
+
+    const value = document.createElement('div');
+    value.className = 'col-value';
+    value.innerHTML = ionSampleData[col];
+    colDiv.appendChild(value);
+
+    // === Desktop drag events ===
+    colDiv.addEventListener('dragstart', (e) => {
+      dragSrcIdx = i;
+      colDiv.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', i);
+    });
+    colDiv.addEventListener('dragend', () => {
+      colDiv.classList.remove('dragging');
+      sample.querySelectorAll('.ion-filter-col').forEach(c => {
+        c.classList.remove('drag-over-left', 'drag-over-right');
+      });
+    });
+    colDiv.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      sample.querySelectorAll('.ion-filter-col').forEach(c => {
+        c.classList.remove('drag-over-left', 'drag-over-right');
+      });
+      if (dragSrcIdx !== null && dragSrcIdx !== i) {
+        colDiv.classList.add(dragSrcIdx < i ? 'drag-over-right' : 'drag-over-left');
+      }
+    });
+    colDiv.addEventListener('dragleave', () => {
+      colDiv.classList.remove('drag-over-left', 'drag-over-right');
+    });
+    colDiv.addEventListener('drop', (e) => {
+      e.preventDefault();
+      colDiv.classList.remove('drag-over-left', 'drag-over-right');
+      if (dragSrcIdx !== null && dragSrcIdx !== i) {
+        const moved = ionColOrder.splice(dragSrcIdx, 1)[0];
+        ionColOrder.splice(i, 0, moved);
+        localStorage.setItem('chem-ion-col-order', JSON.stringify(ionColOrder));
+        renderColOrderBar();
+        buildIons();
+        applyDisplayMode();
+      }
+      dragSrcIdx = null;
+    });
+
+    // === Touch events (mobile) ===
+    colDiv.addEventListener('touchstart', (e) => {
+      touchMoved = false;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touchDragEl = colDiv;
+      dragSrcIdx = i;
+      // Delay to distinguish tap from drag
+      colDiv._touchTimer = setTimeout(() => {
+        colDiv.classList.add('dragging');
+        // Create floating clone
+        touchClone = colDiv.cloneNode(true);
+        touchClone.style.cssText = 'position:fixed;z-index:9999;opacity:0.85;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,0.25);border-radius:8px;background:white;';
+        const rect = colDiv.getBoundingClientRect();
+        touchClone.style.width = rect.width + 'px';
+        touchClone.style.left = rect.left + 'px';
+        touchClone.style.top = rect.top + 'px';
+        document.body.appendChild(touchClone);
+      }, 150);
+    }, {passive: true});
+
+    colDiv.addEventListener('touchmove', (e) => {
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = e.touches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) touchMoved = true;
+      if (!touchClone) return;
+      e.preventDefault();
+      const tx = e.touches[0].clientX;
+      const ty = e.touches[0].clientY;
+      touchClone.style.left = (tx - touchClone.offsetWidth / 2) + 'px';
+      touchClone.style.top = (ty - touchClone.offsetHeight / 2) + 'px';
+      // Find drop target
+      sample.querySelectorAll('.ion-filter-col').forEach(c => {
+        c.classList.remove('drag-over-left', 'drag-over-right');
+        const r = c.getBoundingClientRect();
+        if (tx >= r.left && tx <= r.right && ty >= r.top && ty <= r.bottom) {
+          const ci = parseInt(c.dataset.idx);
+          if (ci !== dragSrcIdx) {
+            c.classList.add(dragSrcIdx < ci ? 'drag-over-right' : 'drag-over-left');
+          }
+        }
+      });
+    }, {passive: false});
+
+    colDiv.addEventListener('touchend', (e) => {
+      clearTimeout(colDiv._touchTimer);
+      colDiv.classList.remove('dragging');
+      if (touchClone) {
+        // Find drop target
+        const tx = e.changedTouches[0].clientX;
+        const ty = e.changedTouches[0].clientY;
+        let dropIdx = null;
+        sample.querySelectorAll('.ion-filter-col').forEach(c => {
+          c.classList.remove('drag-over-left', 'drag-over-right');
+          const r = c.getBoundingClientRect();
+          if (tx >= r.left && tx <= r.right && ty >= r.top && ty <= r.bottom) {
+            dropIdx = parseInt(c.dataset.idx);
+          }
+        });
+        touchClone.remove();
+        touchClone = null;
+        if (dropIdx !== null && dropIdx !== dragSrcIdx) {
+          const moved = ionColOrder.splice(dragSrcIdx, 1)[0];
+          ionColOrder.splice(dropIdx, 0, moved);
+          localStorage.setItem('chem-ion-col-order', JSON.stringify(ionColOrder));
+          renderColOrderBar();
+          buildIons();
+          applyDisplayMode();
+        }
+        dragSrcIdx = null;
+        touchDragEl = null;
+        return; // Don't fire tap
+      }
+      // Tap (not drag) → toggle visibility
+      if (!touchMoved && (col === 'cn' || col === 'en' || col === 'mass')) {
+        toggleFilter(col);
+        renderColOrderBar();
+      }
+      touchDragEl = null;
+      dragSrcIdx = null;
+    });
+
+    // Desktop click for toggle (only on value area)
+    value.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (col === 'cn' || col === 'en' || col === 'mass') {
+        toggleFilter(col);
+        renderColOrderBar();
+      }
+    });
+
+    sample.appendChild(colDiv);
+  });
+
+  bar.appendChild(sample);
+}
+
+// ===== RENDER POLYATOMIC IONS =====
+function buildIons() {
+  const cols = [[], [], []];
+  let colIdx = -1;
+  ions.forEach(item => {
+    if (item.section) { colIdx++; return; }
+    const target = colIdx >= 2 ? 2 : colIdx;
+    if (target >= 0) cols[target].push(item);
+  });
+
+  const maxRows = Math.max(...cols.map(c => c.length));
+  const table = document.getElementById('ions-table');
+  table.innerHTML = '';
+
+  // Helper: create cells for one group
+  function addGroupCells(row, ion, isHeader) {
+    ionColOrder.forEach(col => {
+      const cell = document.createElement(isHeader ? 'th' : 'td');
+      if (isHeader) {
+        cell.textContent = ionColLabels[col];
+      } else {
+        if (col === 'en') {
+          cell.className = 'ion-en-cell ion-en-col';
+          if (ion) { cell.textContent = ion.en; cell.onclick = () => handleIonClick(ion); }
+        } else if (col === 'cn') {
+          cell.className = 'ion-cn-cell ion-cn-col';
+          if (ion) { cell.textContent = ion.cn; cell.onclick = () => handleIonClick(ion); }
+        } else if (col === 'formula') {
+          cell.className = 'ion-formula-cell';
+          if (ion) { cell.innerHTML = ion.formulaHtml; cell.onclick = () => handleIonClick(ion); }
+        } else if (col === 'mass') {
+          cell.className = 'ion-mass-cell ion-mass-col';
+          if (ion) cell.textContent = ion.mass || '';
+        }
+      }
+      if (col === 'mass') cell.classList.add('ion-mass-col');
+      if (col === 'cn') cell.classList.add('ion-cn-col');
+      if (col === 'en') cell.classList.add('ion-en-col');
+      row.appendChild(cell);
+    });
+  }
+
+  // Helper: add separator cell
+  function addSep(row, isHeader) {
+    const sep = document.createElement(isHeader ? 'th' : 'td');
+    sep.className = 'group-sep';
+    row.appendChild(sep);
+  }
+
+  // Table header
+  const thead = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+  for (let g = 0; g < 3; g++) {
+    if (g > 0) addSep(headerRow, true);
+    addGroupCells(headerRow, null, true);
+  }
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  // Data rows
+  const tbody = document.createElement('tbody');
+  for (let r = 0; r < maxRows; r++) {
+    const tr = document.createElement('tr');
+    for (let g = 0; g < 3; g++) {
+      if (g > 0) addSep(tr, false);
+      addGroupCells(tr, cols[g][r], false);
+    }
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+}
+renderColOrderBar();
+buildIons();
+applyDisplayMode();
+
+// Keyboard: Escape to close modal
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.getElementById('modal-overlay').classList.remove('show');
+    speechSynthesis.cancel();
+  }
+});
+</script>
+</body>
+</html>
